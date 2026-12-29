@@ -25,8 +25,8 @@ Rooms live in memory, so run a single instance; a restart closes all rooms.
 
 Bots can fill empty seats, so you can try the game alone. They only use what their own seat has seen.
 
-A player who enters the name **Varun** (any letter case) gets a **See others** button that shows every other player's
-character. Other players are not told. Change `SEER_NAME` in `server/game.js` to use another name.
+A player who enters the name **Varun** (any letter case) can press the **Insert** key to show or hide every other
+player's character. There is no on-screen button. Other players are not told. Change `SEER_NAME` in `server/game.js` to use another name.
 
 ## Layout
 

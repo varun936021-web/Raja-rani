@@ -138,7 +138,7 @@ const views = {
   guess: () => {
     const mine = S.seekerId === S.you.id, me = P(S.you.id), hidden = S.suspects.includes(S.you.id), one = S.suspects.length === 1;
     const sub = mine ? (one ? 'Only one suspect is left. Make the arrest.' : pick ? '' : 'Tap the player you suspect.') : hidden ? 'Keep a straight face. You could be chosen.' : me.roundPoints !== null ? `You have your ${num(me.roundPoints)} points. Watch the rest.` : '';
-    return `<div class="play" data-bottom><button class="mini" data-act="peek"><i></i>Your chit</button><div class="mid"><h2 class="say">${esc(headline())}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}${mine && pick ? btn('guess', `${S.stage === 3 ? 'Arrest' : 'Choose'} ${esc(P(pick).name)}`) : ''}${seeBtn()}</div>${clock}</div>`;
+    return `<div class="play" data-bottom><button class="mini" data-act="peek"><i></i>Your chit</button><div class="mid"><h2 class="say">${esc(headline())}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}${mine && pick ? btn('guess', `${S.stage === 3 ? 'Arrest' : 'Choose'} ${esc(P(pick).name)}`) : ''}</div>${clock}</div>`;
   },
   exchange: () => { const e = S.event, a = esc(P(e.actorId).name), b = esc(P(e.targetId).name);
     return `<div class="dock" data-bottom>${swapShown ? `<h2 class="say">${b} is the new ${R[e.role].en}</h2><p class="sub">${a} now holds what ${b} was hiding.</p>` : `<h2 class="say">Not the ${R[e.goal].en}!</h2><p class="sub">${a} chose ${b}. They must exchange characters.</p>`}</div>`; },
@@ -160,13 +160,12 @@ const views = {
   },
 };
 
-const seeBtn = () => (S.you.seer ? btn('others', 'See others', 'line') : '');
 function overlay() {
   if (!S) return '';
   if (others) return `<h2>What the others have</h2><ul class="spy">${others.map((o) => `<li style="--c:${R[o.role].c}">${img(o.role)}<b>${esc(P(o.id)?.name ?? '')}</b><small>${R[o.role].en}</small></li>`).join('')}</ul><div class="row">${btn('hideothers', 'Hide')}</div>`;
   if (S.phase === 'reveal') {
     const r = S.you.role, left = S.players.filter((p) => !p.ready).length;
-    return `${flipped ? '<div class="rays"></div>' : ''}<h2>${flipped ? `You are the ${R[r].en}` : 'Your secret chit'}</h2>${card(r, flipped, flipped ? '' : 'flip')}<p class="sub">${flipped ? R[r].job : 'Make sure nobody can see your screen, then tap to turn it over.'}</p><div class="row">${S.you.ready ? `<p>Waiting for ${left} ${left === 1 ? 'player' : 'players'}</p>` : btn(flipped ? 'ready' : 'flip', flipped ? 'I will remember' : 'Turn it over')}${flipped ? seeBtn() : ''}</div>`;
+    return `${flipped ? '<div class="rays"></div>' : ''}<h2>${flipped ? `You are the ${R[r].en}` : 'Your secret chit'}</h2>${card(r, flipped, flipped ? '' : 'flip')}<p class="sub">${flipped ? R[r].job : 'Make sure nobody can see your screen, then tap to turn it over.'}</p><div class="row">${S.you.ready ? `<p>Waiting for ${left} ${left === 1 ? 'player' : 'players'}</p>` : btn(flipped ? 'ready' : 'flip', flipped ? 'I will remember' : 'Turn it over')}</div>`;
   }
   if (S.phase === 'exchange' && swapShown && S.event.got) return `<h2>You gave away the ${R[S.event.gave].en}</h2>${card(S.event.got, swapShown === 'up')}<p class="sub">${swapShown === 'up' ? `You are now the ${R[S.event.got].en}.` : 'Your new character…'}</p>`;
   if (peek && S.you.role) return `<h2>Only you can see this</h2>${card(S.you.role, true)}<div class="row">${btn('peek', 'Hide my chit')}</div>`;
@@ -234,7 +233,7 @@ const acts = {
   remove: (el) => send({ t: 'remove', id: el.dataset.id }), pick: (el) => choose(el.dataset.id),
   guess: () => { if (pick) send({ t: 'guess', targetId: pick, turn: S.turn }); },
   flip: () => { if (flipped) return; flipped = true; play('flip'); render(); }, peek: () => { peek = !peek; render(); },
-  others: () => send({ t: 'others' }), hideothers: () => { others = null; render(); },
+  hideothers: () => { others = null; render(); },
   help: () => $('#help').showModal(), music: () => { toggle('music'); render(); }, fx: () => { toggle('fx'); render(); },
   leave: () => (S.phase === 'lobby' ? send({ t: 'leave' }) : $('#bye').showModal()),
   share: async () => toast((await copy(shareUrl())) ? 'Invite link copied' : `Share this link: ${shareUrl()}`),
@@ -244,7 +243,12 @@ document.addEventListener('click', (e) => { const el = e.target.closest('[data-a
 document.addEventListener('input', (e) => { if (e.target.id === 'name') draftName = e.target.value; if (e.target.id === 'code') draftCode = e.target.value.toUpperCase(); });
 document.addEventListener('submit', (e) => { const f = e.target.dataset?.form; if (!f) return; e.preventDefault(); play('tap'); mem.set('rr-name', draftName.trim()); send(f === 'create' ? { t: 'create', name: draftName } : { t: 'join', code: draftCode, name: draftName }); });
 $('#bye').addEventListener('close', (e) => { if (e.target.returnValue === 'leave') send({ t: 'leave' }); e.target.returnValue = ''; });
-addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (others) acts.hideothers(); else if (peek) acts.peek(); });
+addEventListener('keydown', (e) => {
+  if (e.key === 'Insert' && S?.you.seer && !e.repeat) { // no on-screen button: the key opens and closes it
+    if (others) acts.hideothers(); else if (['reveal', 'guess'].includes(S.phase)) send({ t: 'others' });
+    e.preventDefault(); return;
+  }
+  if (e.key !== 'Escape') return; if (others) acts.hideothers(); else if (peek) acts.peek(); });
 addEventListener('resize', () => { layout(); if (!S) homeCast(); });
 
 // ---------- start ----------
