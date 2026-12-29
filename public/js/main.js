@@ -22,6 +22,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let S = null;            // latest state from the server
 let screen = 'home';     // home | create | join while outside a room; results | leaderboard | again after a round
 let stage = null, pics = {}, lan = [], pick = null, peek = false, flipped = false, formError = '', swapShown = null, deadline = null, total = 1, online = false;
+let others = null;       // the other players' characters, while Varun has them open
 let draftName = mem.get('rr-name') ?? '', draftCode = (new URLSearchParams(location.search).get('room') ?? '').toUpperCase().slice(0, 4);
 if (draftCode) screen = 'join';
 
@@ -42,13 +43,14 @@ const send = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); else
 function receive(m) {
   if (m.t === 'joined') { mem.set('rr-seat', JSON.stringify({ code: m.code, token: m.token })); lan = m.lan; formError = ''; toast(''); history.replaceState(null, '', '/'); draftCode = ''; }
   else if (m.t === 'state') { const prev = S; S = m.state; onState(prev); }
+  else if (m.t === 'others') { if (S && m.turn === S.turn && m.phase === S.phase) { others = m.list; render(); } }
   else if (m.t === 'error') { if (S) toast(m.message); else { formError = m.message; render(); } }
   else if (m.t === 'noresume') { mem.del('rr-seat'); if (S) toast('That room has closed.'); goHome(); if (draftCode) go('join'); }
   else if (m.t === 'left') goHome();
   else if (m.t === 'removed') { mem.del('rr-seat'); goHome(); toast('The host freed your seat.'); }
   else if (m.t === 'elsewhere') { quiet = true; ws.close(); S = null; screen = 'home'; homeCast(); render(); toast('You are playing in another tab. Reload here to take the seat back.', 60000); }
 }
-function goHome() { mem.del('rr-seat'); S = null; screen = 'home'; pick = null; peek = false; swapShown = null; stage?.clearJail(); homeCast(); render(); }
+function goHome() { mem.del('rr-seat'); S = null; screen = 'home'; pick = null; peek = false; others = null; swapShown = null; stage?.clearJail(); homeCast(); render(); }
 
 // ---------- state to stage ----------
 const P = (id) => S.players.find((p) => p.id === id);
@@ -60,7 +62,7 @@ function homeCast() {
 function onState(prev) {
   const first = !prev, moved = first || prev.phase !== S.phase || prev.turn !== S.turn || prev.round !== S.round;
   if (moved) {
-    pick = null; swapShown = null; if (S.phase !== 'guess') peek = false; if (S.phase === 'reveal') flipped = false; if (S.phase === 'results') screen = 'results';
+    pick = null; swapShown = null; others = null; if (S.phase !== 'guess') peek = false; if (S.phase === 'reveal') flipped = false; if (S.phase === 'results') screen = 'results';
     total = Math.max(1000, S.remaining ?? 1); if (S.phase === 'guess' && first) total = 60000;
     if (S.phase === 'guess' && S.suspects.length === 1 && S.seekerId === S.you.id) pick = S.suspects[0];
   }
@@ -136,7 +138,7 @@ const views = {
   guess: () => {
     const mine = S.seekerId === S.you.id, me = P(S.you.id), hidden = S.suspects.includes(S.you.id), one = S.suspects.length === 1;
     const sub = mine ? (one ? 'Only one suspect is left. Make the arrest.' : pick ? '' : 'Tap the player you suspect.') : hidden ? 'Keep a straight face. You could be chosen.' : me.roundPoints !== null ? `You have your ${num(me.roundPoints)} points. Watch the rest.` : '';
-    return `<div class="play" data-bottom><button class="mini" data-act="peek"><i></i>Your chit</button><div class="mid"><h2 class="say">${esc(headline())}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}${mine && pick ? btn('guess', `${S.stage === 3 ? 'Arrest' : 'Choose'} ${esc(P(pick).name)}`) : ''}</div>${clock}</div>`;
+    return `<div class="play" data-bottom><button class="mini" data-act="peek"><i></i>Your chit</button><div class="mid"><h2 class="say">${esc(headline())}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}${mine && pick ? btn('guess', `${S.stage === 3 ? 'Arrest' : 'Choose'} ${esc(P(pick).name)}`) : ''}${seeBtn()}</div>${clock}</div>`;
   },
   exchange: () => { const e = S.event, a = esc(P(e.actorId).name), b = esc(P(e.targetId).name);
     return `<div class="dock" data-bottom>${swapShown ? `<h2 class="say">${b} is the new ${R[e.role].en}</h2><p class="sub">${a} now holds what ${b} was hiding.</p>` : `<h2 class="say">Not the ${R[e.goal].en}!</h2><p class="sub">${a} chose ${b}. They must exchange characters.</p>`}</div>`; },
@@ -158,11 +160,13 @@ const views = {
   },
 };
 
+const seeBtn = () => (S.you.seer ? btn('others', 'See others', 'line') : '');
 function overlay() {
   if (!S) return '';
+  if (others) return `<h2>What the others have</h2><ul class="spy">${others.map((o) => `<li style="--c:${R[o.role].c}">${img(o.role)}<b>${esc(P(o.id)?.name ?? '')}</b><small>${R[o.role].en}</small></li>`).join('')}</ul><div class="row">${btn('hideothers', 'Hide')}</div>`;
   if (S.phase === 'reveal') {
     const r = S.you.role, left = S.players.filter((p) => !p.ready).length;
-    return `${flipped ? '<div class="rays"></div>' : ''}<h2>${flipped ? `You are the ${R[r].en}` : 'Your secret chit'}</h2>${card(r, flipped, flipped ? '' : 'flip')}<p class="sub">${flipped ? R[r].job : 'Make sure nobody can see your screen, then tap to turn it over.'}</p><div class="row">${S.you.ready ? `<p>Waiting for ${left} ${left === 1 ? 'player' : 'players'}</p>` : btn(flipped ? 'ready' : 'flip', flipped ? 'I will remember' : 'Turn it over')}</div>`;
+    return `${flipped ? '<div class="rays"></div>' : ''}<h2>${flipped ? `You are the ${R[r].en}` : 'Your secret chit'}</h2>${card(r, flipped, flipped ? '' : 'flip')}<p class="sub">${flipped ? R[r].job : 'Make sure nobody can see your screen, then tap to turn it over.'}</p><div class="row">${S.you.ready ? `<p>Waiting for ${left} ${left === 1 ? 'player' : 'players'}</p>` : btn(flipped ? 'ready' : 'flip', flipped ? 'I will remember' : 'Turn it over')}${flipped ? seeBtn() : ''}</div>`;
   }
   if (S.phase === 'exchange' && swapShown && S.event.got) return `<h2>You gave away the ${R[S.event.gave].en}</h2>${card(S.event.got, swapShown === 'up')}<p class="sub">${swapShown === 'up' ? `You are now the ${R[S.event.got].en}.` : 'Your new character…'}</p>`;
   if (peek && S.you.role) return `<h2>Only you can see this</h2>${card(S.you.role, true)}<div class="row">${btn('peek', 'Hide my chit')}</div>`;
@@ -230,6 +234,7 @@ const acts = {
   remove: (el) => send({ t: 'remove', id: el.dataset.id }), pick: (el) => choose(el.dataset.id),
   guess: () => { if (pick) send({ t: 'guess', targetId: pick, turn: S.turn }); },
   flip: () => { if (flipped) return; flipped = true; play('flip'); render(); }, peek: () => { peek = !peek; render(); },
+  others: () => send({ t: 'others' }), hideothers: () => { others = null; render(); },
   help: () => $('#help').showModal(), music: () => { toggle('music'); render(); }, fx: () => { toggle('fx'); render(); },
   leave: () => (S.phase === 'lobby' ? send({ t: 'leave' }) : $('#bye').showModal()),
   share: async () => toast((await copy(shareUrl())) ? 'Invite link copied' : `Share this link: ${shareUrl()}`),
@@ -239,7 +244,7 @@ document.addEventListener('click', (e) => { const el = e.target.closest('[data-a
 document.addEventListener('input', (e) => { if (e.target.id === 'name') draftName = e.target.value; if (e.target.id === 'code') draftCode = e.target.value.toUpperCase(); });
 document.addEventListener('submit', (e) => { const f = e.target.dataset?.form; if (!f) return; e.preventDefault(); play('tap'); mem.set('rr-name', draftName.trim()); send(f === 'create' ? { t: 'create', name: draftName } : { t: 'join', code: draftCode, name: draftName }); });
 $('#bye').addEventListener('close', (e) => { if (e.target.returnValue === 'leave') send({ t: 'leave' }); e.target.returnValue = ''; });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && peek) acts.peek(); });
+addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (others) acts.hideothers(); else if (peek) acts.peek(); });
 addEventListener('resize', () => { layout(); if (!S) homeCast(); });
 
 // ---------- start ----------

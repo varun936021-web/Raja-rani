@@ -150,3 +150,16 @@ test('disconnected seeker gets a shorter turn and keeps the seat', () => {
   g.room.setConnected(s.id, true);
   assert.equal(g.room.player(s.id).connected, true);
 });
+
+test('only a player named Varun can ask for the other characters', () => {
+  const g = table(['Asha', 'vArUn', 'Chitra', 'Dev', 'Varun2']);
+  const [asha, varun] = g.ps;
+  assert.throws(() => g.room.othersFor(varun.id), /not been dealt/);
+  toFirstTurn(g);
+  assert.deepEqual(g.room.othersFor(varun.id), g.room.players.filter((p) => p !== varun).map((p) => ({ id: p.id, role: p.role })));
+  for (const p of g.ps) if (p !== varun) assert.throws(() => g.room.othersFor(p.id), /cannot see/);
+  assert.equal(g.room.viewFor(varun.id).you.seer, true);
+  assert.equal(g.room.viewFor(asha.id).you.seer, false);
+  // the ordinary view stays secret, even for Varun
+  for (const p of g.room.viewFor(varun.id).players) if (!g.room.isPublic(g.room.player(p.id))) assert.equal(p.role, null);
+});

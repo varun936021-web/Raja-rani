@@ -110,6 +110,10 @@ export function createGameServer({ timing } = {}) {
     bots(c) { c.seat?.entry.room.addBots(c.seat.id); },
     remove(c, m) { c.seat?.entry.room.remove(c.seat.id, m.id); },
     ready(c) { c.seat?.entry.room.ready(c.seat.id); },
+    others(c) {
+      const room = c.seat?.entry.room;
+      if (room) c.send({ t: 'others', turn: room.turn, phase: room.phase, list: room.othersFor(c.seat.id) });
+    },
     guess(c, m) { c.seat?.entry.room.guess(c.seat.id, m.targetId, m.turn); },
   };
 

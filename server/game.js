@@ -18,6 +18,9 @@ export const TIMING = {
   caught: 5600,       // the arrest that ends the round
 };
 
+// A player with this name (any letter case) may ask to see everyone's character.
+export const SEER_NAME = 'varun';
+
 const BOT_NAMES = ['Kannan', 'Meena', 'Velu', 'Selvi', 'Bharathi', 'Muthu', 'Kayal', 'Anbu'];
 
 export class GameError extends Error {}
@@ -315,6 +318,16 @@ export class Room {
     return ROLES.indexOf(p.role) <= this.stage + (this.phase === 'found' ? 1 : 0);
   }
 
+  canSeeOthers(p) { return !p.bot && p.name.toLowerCase() === SEER_NAME; }
+
+  /** The other players' characters, only for the seer and only while a round is being played. */
+  othersFor(id) {
+    const me = this.player(id);
+    if (!me || !this.canSeeOthers(me)) throw new GameError('You cannot see the other players\' characters.');
+    if (!this.playing || this.phase === 'assign') throw new GameError('The characters have not been dealt yet.');
+    return this.players.filter((p) => p.id !== id).map((p) => ({ id: p.id, role: p.role }));
+  }
+
   viewFor(id) {
     const me = this.player(id);
     if (!me) return null;
@@ -329,7 +342,7 @@ export class Room {
       code: this.code, phase: this.phase, round: this.round, stage: this.stage,
       seekerId: this.seekerId, turn: this.turn,
       remaining: this.deadline === null ? null : Math.max(0, this.deadline - this.clock.now()),
-      you: { id, role: mine, host: id === this.hostId, ready: me.ready },
+      you: { id, role: mine, host: id === this.hostId, ready: me.ready, seer: this.canSeeOthers(me) },
       suspects: this.phase === 'guess' ? this.suspects().map((p) => p.id) : [],
       players: this.players.map((p) => ({
         id: p.id, name: p.name, seat: p.seat, bot: p.bot, host: p.id === this.hostId,
