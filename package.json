@@ -1,0 +1,12 @@
+{
+  "name": "raja-rani",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Raja Rani: a real-time five-player game of hidden characters",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test"
+  }
+}

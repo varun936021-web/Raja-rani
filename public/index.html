@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Raja Rani</title>
+<meta name="description" content="The five-player game of hidden characters. Find the Rani, the Manthiri, the Police and the Thirudan.">
+<meta name="theme-color" content="#3a0a17">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arima:wght@500;700&family=Catamaran:wght@500;700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="hall" aria-hidden="true"></canvas>
+<div id="shade"></div>
+<div id="tags"></div>
+<header id="hud"></header>
+<main id="ui"><p class="loading">Opening the palace doors…</p></main>
+<div id="over"></div>
+<p id="toast" role="alert"></p>
+<p id="live" class="sr" aria-live="polite"></p>
+
+<dialog id="help" aria-labelledby="help-t">
+  <h2 id="help-t">How to play</h2>
+  <p>Five players each draw one secret character. Only you see yours. The search passes down the court, one character at a time.</p>
+  <ol class="chain" id="chain"></ol>
+  <p><b>Guess right</b> and you earn your character’s points. The player you found searches next.</p>
+  <p><b>Guess wrong</b> and the two of you exchange characters. They take over the search, and you hold whatever they were hiding. Remember who swapped with whom.</p>
+  <p>The round ends when the Police catches the Thirudan. Scores add up over as many rounds as you like.</p>
+  <form method="dialog"><button class="btn">Got it</button></form>
+</dialog>
+<dialog id="bye" aria-labelledby="bye-t">
+  <h2 id="bye-t">Leave this room?</h2>
+  <p>Your score goes with your seat. If a round is being played, the palace plays your turns until it ends.</p>
+  <form method="dialog" class="row"><button class="btn line">Stay</button><button class="btn" value="leave">Leave room</button></form>
+</dialog>
+<noscript>Raja Rani needs JavaScript.</noscript>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>
